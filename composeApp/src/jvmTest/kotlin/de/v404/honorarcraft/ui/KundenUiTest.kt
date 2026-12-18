@@ -111,6 +111,10 @@ class KundenUiTest {
             onNodeWithContentDescription("Hinzufügen").performClick()
 
             waitUntil(timeoutMillis = 5_000) { runBlocking { db.invoiceDao().getInvoice("01") } != null }
+            // Die Rechnungszeile und `lastAddedEntry` kommen erst nach der Rechnung selbst
+            // (MainViewModel: insertInvoice, dann insertEntry, dann _lastAddedEntry) - auf
+            // einem langsamen Rechner ist die Rechnung da, der Rest noch nicht.
+            waitUntil(timeoutMillis = 5_000) { viewModel.lastAddedEntry.value != null }
             val rechnung = runBlocking { db.invoiceDao().getInvoice("01") }!!
             val bildungswerk = viewModel.customers.value.single { it.nameOrOrga == "Bildungswerk Süd" }
             assertEquals(bildungswerk.id, rechnung.customerId)

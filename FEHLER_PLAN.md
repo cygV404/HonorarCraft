@@ -374,4 +374,12 @@ vorgeschlagen.
 - **Fehler 7, Android-Rückfall:** Ort wird als „Dokumente/HonorarCraft — …“ gemeldet (vorher
   stand dort der englische MediaStore-Pfad `Documents/HonorarCraft`).
 
+- **Nachtrag 18.12.2026 — roter Test in der CI:** Der Lauf zum Pull Request vom 20.11. war rot:
+  `KundenUiTest` → „zwei Kunden anlegen …", `expected:<30.00> but was:<null>`. Lokal lief der
+  Test achtmal hintereinander grün; es ist ein Wettlauf im Test, kein Fehler im Programm. Die
+  Zeile wartete nur darauf, dass die **Rechnung** in der Datenbank steht, griff dann aber schon
+  auf `lastAddedEntry` zu — das `MainViewModel` setzt es erst nach `insertEntry` und
+  `unhideSubject`. Auf dem langsamen Runner war die Rechnung da, der Rest noch nicht. Der Test
+  wartet jetzt zusätzlich auf `lastAddedEntry`.
+
 Nicht gebaut wurde ein Android-Release; die Abnahme von Hand oben steht noch aus.
