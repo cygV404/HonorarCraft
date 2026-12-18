@@ -1,5 +1,6 @@
 package de.v404.honorarcraft.ui
 
+import androidx.lifecycle.ViewModelStore
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
@@ -34,6 +35,9 @@ class RechnungsAngabenUiTest {
     private lateinit var db: AppDatabase
     private lateinit var viewModel: MainViewModel
 
+    /** Haelt das ViewModel, damit `clear()` seinen Scope beendet, bevor die Datenbank zugeht. */
+    private val store = ViewModelStore()
+
     @BeforeTest
     fun setUp() {
         val dir = Files.createTempDirectory("honorarcraft-angaben")
@@ -43,11 +47,14 @@ class RechnungsAngabenUiTest {
             db.invoiceDao().insertInvoice(InvoiceData("01", id, eduCenter = "Ulm", locationNr = "11"))
             db.invoiceDao().insertInvoice(InvoiceData("02", id, eduCenter = "Ehingen", locationNr = "22"))
         }
-        viewModel = MainViewModel(db, InMemorySettings())
+        viewModel = MainViewModel(db, InMemorySettings()).also { store.put("vm", it) }
     }
 
     @AfterTest
     fun tearDown() {
+        // Erst den viewModelScope beenden: seine Eagerly-Fluesse lesen sonst nach dem
+        // Schliessen weiter und werfen "connection is closed" in den naechsten Test.
+        store.clear()
         db.close()
     }
 

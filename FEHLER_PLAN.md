@@ -381,5 +381,13 @@ vorgeschlagen.
   auf `lastAddedEntry` zu — das `MainViewModel` setzt es erst nach `insertEntry` und
   `unhideSubject`. Auf dem langsamen Runner war die Rechnung da, der Rest noch nicht. Der Test
   wartet jetzt zusätzlich auf `lastAddedEntry`.
+- **Nachtrag 18.12.2026 — zweiter roter Lauf, eigentliche Ursache:** Danach fiel
+  `RechnungsAngabenUiTest` mit `UncaughtExceptionsBeforeTest` aus — eine Ausnahme *vor* dem
+  Test. Sie stammt aus dem Test davor: `tearDown` schloss die Datenbank, das `MainViewModel`
+  lebte aber weiter, und seine `Eagerly`-Flüsse (`getInvoicesWithEntriesByYear`) lasen weiter →
+  `SQLiteException: connection is closed` auf einer fremden Coroutine, die
+  `kotlinx-coroutines-test` dem **nächsten** Test anlastet. Alle vier Oberflächentests hängen
+  das ViewModel jetzt in einen `ViewModelStore` und rufen in `tearDown` `store.clear()` vor
+  `db.close()`. Lokal sind damit alle 127 Tests grün.
 
 Nicht gebaut wurde ein Android-Release; die Abnahme von Hand oben steht noch aus.

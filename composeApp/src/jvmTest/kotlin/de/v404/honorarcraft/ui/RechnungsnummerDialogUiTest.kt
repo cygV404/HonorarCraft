@@ -1,5 +1,6 @@
 package de.v404.honorarcraft.ui
 
+import androidx.lifecycle.ViewModelStore
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -32,16 +33,22 @@ class RechnungsnummerDialogUiTest {
     private lateinit var settings: InMemorySettings
     private lateinit var viewModel: MainViewModel
 
+    /** Haelt das ViewModel, damit `clear()` seinen Scope beendet, bevor die Datenbank zugeht. */
+    private val store = ViewModelStore()
+
     @BeforeTest
     fun setUp() {
         val dir = Files.createTempDirectory("honorarcraft-nummer")
         db = createDesktopDatabase(dir.resolve(DATABASE_FILE_NAME).toAbsolutePath().toString())
         settings = InMemorySettings()
-        viewModel = MainViewModel(db, settings)
+        viewModel = MainViewModel(db, settings).also { store.put("vm", it) }
     }
 
     @AfterTest
     fun tearDown() {
+        // Erst den viewModelScope beenden: seine Eagerly-Fluesse lesen sonst nach dem
+        // Schliessen weiter und werfen "connection is closed" in den naechsten Test.
+        store.clear()
         db.close()
     }
 
