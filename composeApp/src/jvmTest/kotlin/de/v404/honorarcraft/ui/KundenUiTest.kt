@@ -1,5 +1,6 @@
 package de.v404.honorarcraft.ui
 
+import androidx.lifecycle.ViewModelStore
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -46,15 +47,21 @@ class KundenUiTest {
     private lateinit var db: AppDatabase
     private lateinit var viewModel: MainViewModel
 
+    /** Haelt das ViewModel, damit `clear()` seinen Scope beendet, bevor die Datenbank zugeht. */
+    private val store = ViewModelStore()
+
     @BeforeTest
     fun setUp() {
         val dir = Files.createTempDirectory("honorarcraft-ui")
         db = createDesktopDatabase(dir.resolve(DATABASE_FILE_NAME).toAbsolutePath().toString())
-        viewModel = MainViewModel(db, InMemorySettings())
+        viewModel = MainViewModel(db, InMemorySettings()).also { store.put("vm", it) }
     }
 
     @AfterTest
     fun tearDown() {
+        // Erst den viewModelScope beenden: seine Eagerly-Fluesse lesen sonst nach dem
+        // Schliessen weiter und werfen "connection is closed" in den naechsten Test.
+        store.clear()
         db.close()
     }
 
@@ -111,6 +118,10 @@ class KundenUiTest {
             onNodeWithContentDescription("Hinzufügen").performClick()
 
             waitUntil(timeoutMillis = 5_000) { runBlocking { db.invoiceDao().getInvoice("01") } != null }
+            // Die Rechnungszeile und `lastAddedEntry` kommen erst nach der Rechnung selbst
+            // (MainViewModel: insertInvoice, dann insertEntry, dann _lastAddedEntry) - auf
+            // einem langsamen Rechner ist die Rechnung da, der Rest noch nicht.
+            waitUntil(timeoutMillis = 5_000) { viewModel.lastAddedEntry.value != null }
             val rechnung = runBlocking { db.invoiceDao().getInvoice("01") }!!
             val bildungswerk = viewModel.customers.value.single { it.nameOrOrga == "Bildungswerk Süd" }
             assertEquals(bildungswerk.id, rechnung.customerId)
